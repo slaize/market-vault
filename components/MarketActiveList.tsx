@@ -38,6 +38,7 @@ import {
   parseItemInput,
   type ShoppingCategory,
 } from '@/lib/shopping'
+import { findPantryMatch, PANTRY_STOCK_THRESHOLD, type PantryItem } from '@/lib/pantry-match'
 import { UiIcon } from '@/components/icons'
 import EditListNameModal from '@/components/EditListNameModal'
 import EditItemModal from '@/components/EditItemModal'
@@ -94,6 +95,7 @@ export default function MarketActiveList() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [editingItem, setEditingItem] = useState<MarketItem | null>(null)
   const [customIcons, setCustomIcons] = useState<Record<string, string>>({})
+  const [pantryItems, setPantryItems] = useState<PantryItem[]>([])
   const deletedLocalIdsRef = useRef<Set<string>>(new Set())
 
   const showToast = (msg: string) => {
@@ -114,6 +116,7 @@ export default function MarketActiveList() {
       setIsPaired(settings.sync_mode === 'paired_household')
       setPairedToken(settings.paired_token || null)
       setCustomIcons(settings.custom_icons || {})
+      setPantryItems(settings.pantry_items ?? [])
 
       const current = allLists.find((l) => l.id === settings.active_list_id) || allLists[0]
       setActiveList(current)
@@ -133,6 +136,9 @@ export default function MarketActiveList() {
       // Background sync if paired
       if (settings.sync_mode === 'paired_household' && settings.paired_token) {
         syncActiveListWithRemote().then((res) => {
+          getMarketSettings().then((freshSettings) => {
+            setPantryItems(freshSettings.pantry_items ?? [])
+          })
           if (res.synced) {
             getLocalItems(current.id).then((fresh) => {
               setItems(fresh.filter((i) => !deletedLocalIdsRef.current.has(i.id)))
@@ -219,6 +225,8 @@ export default function MarketActiveList() {
     setIsSyncing(true)
     try {
       const res = await syncActiveListWithRemote()
+      const freshSettings = await getMarketSettings()
+      setPantryItems(freshSettings.pantry_items ?? [])
       if (res.synced) {
         const refreshed = await getLocalItems(activeList.id)
         setItems(refreshed)
@@ -1072,10 +1080,13 @@ export default function MarketActiveList() {
               {group.items.map((item) => {
                 const itemEmoji = getIngredientEmoji(item.name, group.category, customIcons)
                 const qtyText = [item.quantity ?? '', item.unit ?? ''].filter(Boolean).join(' ')
+                const pantryMatch = findPantryMatch(item.name, pantryItems)
+                const hasPantryStock = Boolean(pantryMatch && pantryMatch.quantity >= PANTRY_STOCK_THRESHOLD)
                 return (
                   <div
                     key={item.id}
                     data-testid="market-item-row"
+                    data-pantry-highlighted={hasPantryStock ? 'true' : undefined}
                     onClick={() => handleToggle(item)}
                     style={{
                       display: 'flex',
@@ -1084,8 +1095,10 @@ export default function MarketActiveList() {
                       minHeight: '48px',
                       padding: '8px 8px 8px 16px',
                       borderRadius: 'var(--radius-md)',
-                      background: 'var(--bg-card)',
-                      border: '1px solid var(--border-subtle)',
+                      background: hasPantryStock ? 'rgba(245, 158, 11, 0.14)' : 'var(--bg-card)',
+                      border: hasPantryStock
+                        ? '1px solid rgba(245, 158, 11, 0.45)'
+                        : '1px solid var(--border-subtle)',
                       cursor: 'pointer',
                       userSelect: 'none',
                       transition: 'background-color 150ms var(--ease-out), border-color 150ms var(--ease-out)',
@@ -1111,20 +1124,50 @@ export default function MarketActiveList() {
                       >
                         {renderIngredientIcon(itemEmoji, '20px')}
                       </span>
-                      <span
+                      <div
                         style={{
-                          fontSize: '15px',
-                          lineHeight: '20px',
-                          fontWeight: 400,
-                          color: 'var(--text-primary)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
                           flex: 1,
+                          minWidth: 0,
+                          flexWrap: 'wrap',
                         }}
                       >
-                        {item.name}
-                      </span>
+                        <span
+                          style={{
+                            fontSize: '15px',
+                            lineHeight: '20px',
+                            fontWeight: 400,
+                            color: 'var(--text-primary)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            minWidth: 0,
+                          }}
+                        >
+                          {item.name}
+                        </span>
+                        {hasPantryStock && pantryMatch && (
+                          <span
+                            data-testid="pantry-stock-badge"
+                            className="mono-num"
+                            style={{
+                              fontSize: '11px',
+                              lineHeight: '16px',
+                              fontWeight: 600,
+                              padding: '2px 7px',
+                              borderRadius: '999px',
+                              background: 'rgba(245, 158, 11, 0.22)',
+                              color: '#b45309',
+                              whiteSpace: 'nowrap',
+                              flexShrink: 0,
+                            }}
+                          >
+                            En despensa: {pantryMatch.quantity}
+                          </span>
+                        )}
+                      </div>
                       {qtyText && (
                         <span
                           className="mono-num"

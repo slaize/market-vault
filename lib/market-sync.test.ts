@@ -156,4 +156,32 @@ describe('syncActiveListWithRemote', () => {
       })
     )
   })
+
+  it('saves optional pantry_items from GET /api/s/[token] without altering sync', async () => {
+    vi.mocked(marketDb.getLocalItems).mockResolvedValue([])
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: {
+          id: 'remote-list-1',
+          shopping_list_items: [],
+          pantry_items: [
+            { name: 'Leche entera', quantity: 3 },
+            { name: 'Arroz', quantity: 2 },
+          ],
+        },
+      }),
+    })
+
+    const result = await syncActiveListWithRemote()
+    expect(result).toEqual({ ok: true, synced: true })
+    expect(marketDb.saveMarketSettings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pantry_items: [
+          { name: 'Leche entera', quantity: 3 },
+          { name: 'Arroz', quantity: 2 },
+        ],
+      })
+    )
+  })
 })

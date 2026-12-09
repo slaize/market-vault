@@ -67,6 +67,7 @@ export async function pairHouseholdWithCode(code: string): Promise<{ ok: boolean
               paired_code: cleanCode,
               paired_token: token,
               last_synced_at: new Date().toISOString(),
+              ...(Array.isArray(remote.pantry_items) ? { pantry_items: remote.pantry_items } : {}),
             })
             return { ok: true }
           }
@@ -186,8 +187,14 @@ export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced:
     const remote = json?.data
     if (!remote) return { ok: true, synced: false }
 
+    const remotePantryItems = Array.isArray(remote.pantry_items) ? remote.pantry_items : undefined
+
     // If the user modified/deleted items while the GET request was in flight, abort applying stale snapshot
+    // but still update pantry_items so pantry stock stays fresh without clobbering optimistic item mutations
     if (localMutationEpoch !== startEpoch) {
+      if (remotePantryItems) {
+        await saveMarketSettings({ pantry_items: remotePantryItems })
+      }
       return { ok: true, synced: false }
     }
 
@@ -295,6 +302,7 @@ export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced:
 
     await saveMarketSettings({
       last_synced_at: new Date().toISOString(),
+      ...(remotePantryItems ? { pantry_items: remotePantryItems } : {}),
     })
 
     return { ok: true, synced: true }
@@ -420,6 +428,7 @@ export async function unpairHousehold(): Promise<void> {
     sync_mode: 'local_only',
     paired_code: null,
     paired_token: null,
+    pantry_items: [],
   })
   try {
     const lists = await getLocalLists()

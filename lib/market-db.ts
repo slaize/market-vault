@@ -1,4 +1,5 @@
 import { categorize, formatItemName, type ShoppingCategory } from './shopping'
+import type { PantryItem } from './pantry-match'
 
 export interface MarketList {
   id: string
@@ -31,6 +32,7 @@ export interface MarketSettings {
   last_synced_at: string | null
   custom_icons?: Record<string, string>
   pending_remote_deletes?: string[]
+  pantry_items?: PantryItem[]
 }
 
 export interface ProductHistoryItem {

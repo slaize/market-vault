@@ -340,4 +340,75 @@ describe('MarketActiveList Component', () => {
       expect(marketDb.deleteLocalItem).toHaveBeenCalledWith('item-c')
     })
   })
+
+  it('highlights pending items with pantry stock >= 2, ignores < 2, and removes highlight when checked', async () => {
+    vi.mocked(marketDb.getMarketSettings).mockResolvedValue({
+      active_list_id: 'list-1',
+      sync_mode: 'local_only',
+      paired_code: null,
+      last_synced_at: null,
+      pantry_items: [
+        { name: 'Manzana', quantity: 3 },
+        { name: 'Leche', quantity: 1 },
+      ],
+    })
+    vi.mocked(marketDb.getLocalItems).mockResolvedValue([
+      {
+        id: 'item-1',
+        list_id: 'list-1',
+        name: 'Manzanas Golden',
+        quantity: null,
+        unit: null,
+        category: 'frutas-verduras',
+        is_checked: false,
+        sort_order: 1,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        id: 'item-2',
+        list_id: 'list-1',
+        name: 'Leche entera',
+        quantity: null,
+        unit: null,
+        category: 'lacteos',
+        is_checked: false,
+        sort_order: 2,
+        updated_at: new Date().toISOString(),
+      },
+    ])
+    vi.mocked(marketDb.toggleLocalItem).mockResolvedValue({
+      id: 'item-1',
+      list_id: 'list-1',
+      name: 'Manzanas Golden',
+      quantity: null,
+      unit: null,
+      category: 'frutas-verduras',
+      is_checked: true,
+      sort_order: 1,
+      updated_at: new Date().toISOString(),
+    })
+
+    render(<MarketActiveList />)
+    await waitFor(() => {
+      expect(screen.getByText('Manzanas Golden')).toBeInTheDocument()
+      expect(screen.getByText('Leche entera')).toBeInTheDocument()
+    })
+
+    const applesRow = screen.getByText('Manzanas Golden').closest('[data-testid="market-item-row"]')!
+    const milkRow = screen.getByText('Leche entera').closest('[data-testid="market-item-row"]')!
+
+    // Apples match pantry >= 2 -> amber highlight + badge
+    expect(applesRow).toHaveAttribute('data-pantry-highlighted', 'true')
+    expect(screen.getByText('En despensa: 3')).toBeInTheDocument()
+
+    // Milk matches pantry with quantity 1 (< 2) -> no highlight, no badge
+    expect(milkRow).not.toHaveAttribute('data-pantry-highlighted')
+    expect(screen.queryByText('En despensa: 1')).not.toBeInTheDocument()
+
+    // Checking Apples removes the highlight & badge (moves to normal checked style)
+    fireEvent.click(applesRow)
+    await waitFor(() => {
+      expect(screen.queryByText('En despensa: 3')).not.toBeInTheDocument()
+    })
+  })
 })
