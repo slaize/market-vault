@@ -28,6 +28,9 @@ export const metadata: Metadata = {
     statusBarStyle: 'black-translucent',
     title: 'MarketVault',
   },
+  other: {
+    google: 'notranslate',
+  },
 }
 
 export const viewport: Viewport = {
@@ -40,11 +43,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${dmSans.variable} ${jetbrainsMono.variable}`}>
+    <html
+      lang="es"
+      translate="no"
+      className={`${dmSans.variable} ${jetbrainsMono.variable} notranslate`}
+    >
       <head>
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
       </head>
-      <body>
+      <body className="notranslate">
         <ThemeProvider defaultTheme="dark">
           <ServiceWorkerRegistrar />
           <div
