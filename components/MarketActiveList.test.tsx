@@ -411,4 +411,48 @@ describe('MarketActiveList Component', () => {
       expect(screen.queryByText('En despensa: 3')).not.toBeInTheDocument()
     })
   })
+
+  it('reuses existing singular/plural item instead of creating a duplicate (e.g. Tomate vs Tomates)', async () => {
+    vi.mocked(marketDb.getLocalItems).mockResolvedValue([
+      {
+        id: 'item-tomate',
+        list_id: 'list-1',
+        name: 'Tomate',
+        quantity: null,
+        unit: null,
+        category: 'frutas-verduras',
+        is_checked: true,
+        sort_order: 1,
+        updated_at: new Date().toISOString(),
+      },
+    ])
+    vi.mocked(marketDb.saveLocalItem).mockResolvedValue({
+      id: 'item-tomate',
+      list_id: 'list-1',
+      name: 'Tomate',
+      quantity: null,
+      unit: null,
+      category: 'frutas-verduras',
+      is_checked: false,
+      sort_order: 2,
+      updated_at: new Date().toISOString(),
+    })
+
+    render(<MarketActiveList />)
+    await waitFor(() => screen.getByPlaceholderText(/Añadir producto/i))
+
+    const input = screen.getByPlaceholderText(/Añadir producto/i)
+    fireEvent.change(input, { target: { value: 'Tomates' } })
+    fireEvent.submit(input.closest('form')!)
+
+    await waitFor(() => {
+      expect(marketDb.saveLocalItem).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'item-tomate',
+          list_id: 'list-1',
+          is_checked: false,
+        })
+      )
+    })
+  })
 })

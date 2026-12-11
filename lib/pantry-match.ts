@@ -23,7 +23,7 @@ function singularizeWord(word: string): string {
   return word
 }
 
-function normalizeAndSingularize(text: string): string {
+export function normalizeAndSingularize(text: string): string {
   const normalized = normalizeText(text)
   if (!normalized) return ''
   return normalized.split(' ').map(singularizeWord).join(' ')

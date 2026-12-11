@@ -38,7 +38,12 @@ import {
   parseItemInput,
   type ShoppingCategory,
 } from '@/lib/shopping'
-import { findPantryMatch, PANTRY_STOCK_THRESHOLD, type PantryItem } from '@/lib/pantry-match'
+import {
+  findPantryMatch,
+  normalizeAndSingularize,
+  PANTRY_STOCK_THRESHOLD,
+  type PantryItem,
+} from '@/lib/pantry-match'
 import { UiIcon } from '@/components/icons'
 import EditListNameModal from '@/components/EditListNameModal'
 import EditItemModal from '@/components/EditItemModal'
@@ -65,12 +70,7 @@ function renderIngredientIcon(emoji: string, size = '1.25rem') {
 }
 
 function normalizeItemName(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ')
+  return normalizeAndSingularize(name)
 }
 
 export default function MarketActiveList() {
@@ -261,7 +261,8 @@ export default function MarketActiveList() {
     if (!targetNorm) return
 
     const isRemoteActiveList = Boolean(isPaired && pairedToken && activeList.remote_list_id)
-    const existing = items.find((i) => normalizeItemName(i.name) === targetNorm)
+    const matchingItems = items.filter((i) => normalizeItemName(i.name) === targetNorm)
+    const existing = matchingItems.find((i) => !i.is_checked) || matchingItems[0]
 
     if (existing) {
       if (existing.is_checked) {
