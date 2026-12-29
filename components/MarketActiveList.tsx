@@ -48,6 +48,7 @@ import { UiIcon } from '@/components/icons'
 import EditListNameModal from '@/components/EditListNameModal'
 import EditItemModal from '@/components/EditItemModal'
 import ShareListModal from '@/components/ShareListModal'
+import ConfirmModal from '@/components/ConfirmModal'
 
 function renderIngredientIcon(emoji: string, size = '1.25rem') {
   if (emoji && emoji.startsWith('/')) {
@@ -91,6 +92,7 @@ export default function MarketActiveList() {
   // Modals & Toasts
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
+  const [showClearCheckedConfirm, setShowClearCheckedConfirm] = useState(false)
   const [undoItem, setUndoItem] = useState<{ item: MarketItem; action: 'checked' | 'deleted' } | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [editingItem, setEditingItem] = useState<MarketItem | null>(null)
@@ -264,15 +266,6 @@ export default function MarketActiveList() {
     } finally {
       setIsSyncing(false)
     }
-  }
-
-  const handleSelectActiveList = async (listId: string) => {
-    const selected = lists.find((l) => l.id === listId)
-    if (!selected) return
-    setActiveList(selected)
-    await saveMarketSettings({ active_list_id: selected.id })
-    const listItems = await getLocalItems(selected.id)
-    setItems(listItems)
   }
 
   const addOrReuseItem = async (input: {
@@ -459,7 +452,7 @@ export default function MarketActiveList() {
 
     startTransition(async () => {
       await toggleLocalItem(item.id, nextState)
-      if (item.remote_item_id) {
+      if (item.remote_item_id && isPaired && pairedToken && activeList?.remote_list_id) {
         remoteToggleItem(item.remote_item_id, nextState)
       }
     })
@@ -517,7 +510,7 @@ export default function MarketActiveList() {
       unit: updates.unit,
     })
 
-    if (existing.remote_item_id) {
+    if (existing.remote_item_id && isPaired && pairedToken && activeList?.remote_list_id) {
       remoteUpdateItem(existing.remote_item_id, {
         name: updates.name,
         category: updates.category,
@@ -539,7 +532,7 @@ export default function MarketActiveList() {
         prev.map((i) => (i.id === item.id ? { ...i, is_checked: false } : i))
       )
       await toggleLocalItem(item.id, false)
-      if (item.remote_item_id) {
+      if (item.remote_item_id && isPaired && pairedToken && activeList.remote_list_id) {
         remoteToggleItem(item.remote_item_id, false)
       }
       showToast('Deshecho: producto desmarcado')
@@ -577,6 +570,8 @@ export default function MarketActiveList() {
 
   const handleClearChecked = async () => {
     if (!activeList) return
+    setShowClearCheckedConfirm(false)
+    markLocalMutation()
     setItems((prev) => prev.filter((i) => !i.is_checked))
     await clearCheckedLocalItems(activeList.id)
     if (isPaired && pairedToken && activeList.remote_list_id) {
@@ -863,7 +858,8 @@ export default function MarketActiveList() {
                   <div
                     key={sug.name_normalized}
                     onClick={() => {
-                      setNewItemName(sug.name)
+                      handleAddProductDirectly(sug.name, sug.category)
+                      setNewItemName('')
                       setShowSuggestions(false)
                     }}
                     style={{
@@ -1111,9 +1107,17 @@ export default function MarketActiveList() {
                 return (
                   <div
                     key={item.id}
+                    role="button"
+                    tabIndex={0}
                     data-testid="market-item-row"
                     data-pantry-highlighted={hasPantryStock ? 'true' : undefined}
                     onClick={() => handleToggle(item)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        handleToggle(item)
+                      }
+                    }}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1121,9 +1125,9 @@ export default function MarketActiveList() {
                       minHeight: '48px',
                       padding: '8px 8px 8px 16px',
                       borderRadius: 'var(--radius-md)',
-                      background: hasPantryStock ? 'rgba(245, 158, 11, 0.14)' : 'var(--bg-card)',
+                      background: hasPantryStock ? 'var(--pantry-bg)' : 'var(--bg-card)',
                       border: hasPantryStock
-                        ? '1px solid rgba(245, 158, 11, 0.45)'
+                        ? '1px solid var(--pantry-border)'
                         : '1px solid var(--border-subtle)',
                       cursor: 'pointer',
                       userSelect: 'none',
@@ -1135,6 +1139,7 @@ export default function MarketActiveList() {
                         type="checkbox"
                         checked={item.is_checked}
                         readOnly
+                        tabIndex={-1}
                         className="market-checkbox"
                         aria-label={`Marcar ${item.name}`}
                       />
@@ -1184,8 +1189,8 @@ export default function MarketActiveList() {
                               fontWeight: 600,
                               padding: '2px 7px',
                               borderRadius: '999px',
-                              background: 'rgba(245, 158, 11, 0.22)',
-                              color: '#b45309',
+                              background: 'var(--pantry-badge-bg)',
+                              color: 'var(--pantry-badge-text)',
                               whiteSpace: 'nowrap',
                               flexShrink: 0,
                             }}
@@ -1292,7 +1297,7 @@ export default function MarketActiveList() {
 
             <button
               type="button"
-              onClick={handleClearChecked}
+              onClick={() => setShowClearCheckedConfirm(true)}
               style={{
                 background: 'none',
                 border: 'none',
@@ -1314,7 +1319,15 @@ export default function MarketActiveList() {
                 return (
                   <div
                     key={item.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => handleToggle(item)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        handleToggle(item)
+                      }
+                    }}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1333,6 +1346,7 @@ export default function MarketActiveList() {
                         type="checkbox"
                         checked={item.is_checked}
                         readOnly
+                        tabIndex={-1}
                         className="market-checkbox"
                         aria-label={`Desmarcar ${item.name}`}
                       />
@@ -1423,8 +1437,8 @@ export default function MarketActiveList() {
         </div>
       )}
 
-      {/* General Notification Toast */}
-      {toastMessage && (
+      {/* General Notification Toast (hidden while Undo toast is visible to avoid overlap) */}
+      {toastMessage && !undoItem && (
         <div
           role="status"
           className="market-toast"
@@ -1484,6 +1498,18 @@ export default function MarketActiveList() {
           const next = await saveCustomProductIcon(productName, icon)
           setCustomIcons(next)
         }}
+      />
+
+      {/* Confirm Clear Checked Modal */}
+      <ConfirmModal
+        isOpen={showClearCheckedConfirm}
+        title="¿Limpiar comprados?"
+        message={`Se eliminarán ${checkedItems.length} ${checkedItems.length === 1 ? 'producto comprado' : 'productos comprados'} de esta lista. Esta acción no se puede deshacer.`}
+        confirmText="Limpiar"
+        cancelText="Cancelar"
+        isDanger={true}
+        onCancel={() => setShowClearCheckedConfirm(false)}
+        onConfirm={handleClearChecked}
       />
     </div>
   )

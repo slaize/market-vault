@@ -91,6 +91,26 @@ describe('Shopping Utilities in MarketVault', () => {
       expect(res2.unit).toBe('l')
       expect(res2.name).toBe('Nata')
     })
+
+    it('preserves trailing percentages and 0,0 / 0.0 ratings instead of stripping them as quantities', () => {
+      const milk = parseItemInput('Leche 0%')
+      expect(milk.name).toBe('Leche 0%')
+      expect(milk.quantity).toBeNull()
+      expect(milk.unit).toBeNull()
+
+      const beerComma = parseItemInput('Cerveza 0,0')
+      expect(beerComma.name).toBe('Cerveza 0,0')
+      expect(beerComma.quantity).toBeNull()
+
+      const beerDot = parseItemInput('Cerveza 0.0')
+      expect(beerDot.name).toBe('Cerveza 0.0')
+      expect(beerDot.quantity).toBeNull()
+
+      const eggs = parseItemInput('Huevos 12')
+      expect(eggs.name).toBe('Huevos')
+      expect(eggs.quantity).toBe(12)
+      expect(eggs.unit).toBeNull()
+    })
   })
 
   describe('formatShareListText', () => {

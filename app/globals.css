@@ -36,6 +36,12 @@
   --danger: #E5484D;
   --danger-bg: rgba(229, 72, 77, 0.12);
 
+  /* Pantry stock highlight */
+  --pantry-bg: rgba(245, 158, 11, 0.14);
+  --pantry-border: rgba(245, 158, 11, 0.45);
+  --pantry-badge-bg: rgba(245, 158, 11, 0.22);
+  --pantry-badge-text: #FCD34D;
+
   /* Nested radius scale */
   --radius-xs: 4px;
   --radius-sm: 8px;
@@ -84,6 +90,12 @@
   --input-bg: #FDFBF7;
   --danger: #DC2626;
   --danger-bg: rgba(220, 38, 38, 0.09);
+
+  /* Pantry stock highlight */
+  --pantry-bg: rgba(245, 158, 11, 0.14);
+  --pantry-border: rgba(245, 158, 11, 0.45);
+  --pantry-badge-bg: rgba(245, 158, 11, 0.22);
+  --pantry-badge-text: #B45309;
 }
 
 [data-theme='halloween'] {
@@ -120,6 +132,12 @@
   --input-bg: #251E2A;
   --danger: #E5484D;
   --danger-bg: rgba(229, 72, 77, 0.14);
+
+  /* Pantry stock highlight */
+  --pantry-bg: rgba(245, 158, 11, 0.14);
+  --pantry-border: rgba(245, 158, 11, 0.45);
+  --pantry-badge-bg: rgba(245, 158, 11, 0.22);
+  --pantry-badge-text: #FCD34D;
 }
 
 [data-theme='navidad'] {
@@ -156,6 +174,12 @@
   --input-bg: #1B2821;
   --danger: #E5484D;
   --danger-bg: rgba(229, 72, 77, 0.14);
+
+  /* Pantry stock highlight */
+  --pantry-bg: rgba(245, 158, 11, 0.14);
+  --pantry-border: rgba(245, 158, 11, 0.45);
+  --pantry-badge-bg: rgba(245, 158, 11, 0.22);
+  --pantry-badge-text: #FCD34D;
 }
 
 * {

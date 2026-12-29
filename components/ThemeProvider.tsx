@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, useTransition } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 
 export type Theme = 'light' | 'dark' | 'halloween' | 'navidad'
 
@@ -9,13 +9,6 @@ export const THEME_HEX_MAP: Record<Theme, string> = {
   dark: '#161513',
   halloween: '#1D1721',
   navidad: '#141F19',
-}
-
-export const THEME_ICON_MAP: Record<Theme, string> = {
-  light: '/icons/icon-light.svg',
-  dark: '/icons/icon-dark.svg',
-  halloween: '/icons/icon-halloween.svg',
-  navidad: '/icons/icon-navidad.svg',
 }
 
 export const themes: { value: Theme; label: string }[] = [
@@ -72,7 +65,6 @@ export function ThemeProvider({
     }
     return defaultTheme
   })
-  const [isPending, startTransition] = useTransition()
 
   // Ensure client localStorage and cookie match on mount if SSR passed a different default
   useEffect(() => {
@@ -112,7 +104,7 @@ export function ThemeProvider({
   }
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme: selectTheme, isPending }}>
+    <ThemeContext.Provider value={{ theme, setTheme: selectTheme, isPending: false }}>
       {children}
     </ThemeContext.Provider>
   )

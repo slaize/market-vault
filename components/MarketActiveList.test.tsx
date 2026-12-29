@@ -143,7 +143,7 @@ describe('MarketActiveList Component', () => {
     })
   })
 
-  it('shows autocomplete suggestions dropdown when typing and selects on click', async () => {
+  it('shows autocomplete suggestions dropdown when typing and adds product directly on row click', async () => {
     vi.mocked(marketDb.getProductSuggestions).mockResolvedValue([
       {
         name: 'Leche entera',
@@ -154,6 +154,17 @@ describe('MarketActiveList Component', () => {
         last_used: new Date().toISOString(),
       },
     ])
+    vi.mocked(marketDb.saveLocalItem).mockResolvedValue({
+      id: 'item-sug-1',
+      list_id: 'list-1',
+      name: 'Leche entera',
+      quantity: null,
+      unit: null,
+      category: 'lacteos',
+      is_checked: false,
+      sort_order: 2,
+      updated_at: new Date().toISOString(),
+    })
 
     render(<MarketActiveList />)
     await waitFor(() => screen.getByPlaceholderText(/Añadir producto/i))
@@ -170,7 +181,15 @@ describe('MarketActiveList Component', () => {
     fireEvent.click(suggestionItem)
 
     await waitFor(() => {
-      expect(input).toHaveValue('Leche entera')
+      expect(marketDb.saveLocalItem).toHaveBeenCalledWith(
+        expect.objectContaining({
+          list_id: 'list-1',
+          name: 'Leche entera',
+          quantity: null,
+          unit: null,
+        })
+      )
+      expect(input).toHaveValue('')
     })
   })
 
@@ -453,6 +472,70 @@ describe('MarketActiveList Component', () => {
           is_checked: false,
         })
       )
+    })
+  })
+
+  it('opens confirmation modal before clearing checked items', async () => {
+    vi.mocked(marketDb.getLocalItems).mockResolvedValue([
+      {
+        id: 'item-done',
+        list_id: 'list-1',
+        name: 'Pan',
+        quantity: null,
+        unit: null,
+        category: 'panaderia',
+        is_checked: true,
+        sort_order: 1,
+        updated_at: new Date().toISOString(),
+      },
+    ])
+    vi.mocked(marketDb.clearCheckedLocalItems).mockResolvedValue(undefined)
+
+    render(<MarketActiveList />)
+    await waitFor(() => screen.getByRole('button', { name: /Limpiar comprados/i }))
+
+    fireEvent.click(screen.getByRole('button', { name: /Limpiar comprados/i }))
+    expect(marketDb.clearCheckedLocalItems).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText(/¿Limpiar comprados\?/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^Limpiar$/i }))
+    await waitFor(() => {
+      expect(marketDb.clearCheckedLocalItems).toHaveBeenCalledWith('list-1')
+    })
+  })
+
+  it('toggles item checked status with keyboard Enter and Space on the row', async () => {
+    vi.mocked(marketDb.toggleLocalItem).mockResolvedValue({
+      id: 'item-1',
+      list_id: 'list-1',
+      name: 'Manzanas Golden',
+      quantity: 1,
+      unit: 'kg',
+      category: 'frutas-verduras',
+      is_checked: true,
+      sort_order: 1,
+      updated_at: new Date().toISOString(),
+    })
+
+    render(<MarketActiveList />)
+    await waitFor(() => screen.getByText('Manzanas Golden'))
+
+    const row = screen.getByText('Manzanas Golden').closest('[data-testid="market-item-row"]')!
+    fireEvent.keyDown(row, { key: 'Enter' })
+
+    await waitFor(() => {
+      expect(marketDb.toggleLocalItem).toHaveBeenCalledWith('item-1', true)
+    })
+
+    // Expand "Comprados" section and press Space on the checked row
+    fireEvent.click(screen.getByRole('button', { name: /^Comprados/i }))
+    const checkedRow = await waitFor(() =>
+      screen.getByText('Manzanas Golden').closest('[role="button"]')!
+    )
+    fireEvent.keyDown(checkedRow, { key: ' ' })
+    await waitFor(() => {
+      expect(marketDb.toggleLocalItem).toHaveBeenCalledWith('item-1', false)
     })
   })
 })

@@ -24,6 +24,14 @@ export interface MarketItem {
   updated_at: string
 }
 
+export interface PendingRemotePatch {
+  is_checked?: boolean
+  name?: string
+  category?: string
+  quantity?: number | null
+  unit?: string | null
+}
+
 export interface MarketSettings {
   active_list_id: string | null
   sync_mode: 'local_only' | 'user_account' | 'paired_household'
@@ -32,6 +40,8 @@ export interface MarketSettings {
   last_synced_at: string | null
   custom_icons?: Record<string, string>
   pending_remote_deletes?: string[]
+  pending_remote_patches?: Record<string, PendingRemotePatch>
+  pending_clear_checked?: boolean
   pantry_items?: PantryItem[]
 }
 

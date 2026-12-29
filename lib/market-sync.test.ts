@@ -239,4 +239,112 @@ describe('syncActiveListWithRemote', () => {
     expect(marketDb.deleteLocalItem).toHaveBeenCalledWith('local-2')
     expect(marketDb.deleteLocalItem).not.toHaveBeenCalledWith('local-1')
   })
+
+  it('flushes persisted pending_remote_patches before GET so offline toggles are preserved', async () => {
+    vi.mocked(marketDb.getMarketSettings).mockResolvedValue({
+      active_list_id: 'list-1',
+      sync_mode: 'paired_household',
+      paired_code: 'RV-1234',
+      paired_token: 'tok-123',
+      last_synced_at: null,
+      pending_remote_deletes: [],
+      pending_remote_patches: {
+        'rem-milk': { is_checked: true },
+      },
+    })
+    vi.mocked(marketDb.getLocalItems).mockResolvedValue([
+      {
+        id: 'local-milk',
+        list_id: 'list-1',
+        remote_item_id: 'rem-milk',
+        name: 'Leche',
+        quantity: null,
+        unit: null,
+        category: 'lacteos',
+        is_checked: true,
+        sort_order: 1,
+        updated_at: new Date().toISOString(),
+      },
+    ])
+
+    fetchMock
+      .mockResolvedValueOnce({ ok: true, json: async () => ({}) }) // PATCH flush
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: {
+            id: 'remote-list-1',
+            shopping_list_items: [
+              {
+                id: 'rem-milk',
+                name: 'Leche',
+                quantity: null,
+                unit: null,
+                category: 'lacteos',
+                is_checked: true,
+              },
+            ],
+          },
+        }),
+      })
+
+    const result = await syncActiveListWithRemote()
+    expect(result).toEqual({ ok: true, synced: true })
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('/api/s/tok-123'),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: expect.stringContaining('"is_checked":true'),
+      })
+    )
+    expect(marketDb.saveMarketSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ pending_remote_patches: {} })
+    )
+  })
+
+  it('matches singular and plural item names across devices without duplicating (Tomate vs Tomates)', async () => {
+    vi.mocked(marketDb.getLocalItems).mockResolvedValue([
+      {
+        id: 'local-tomate',
+        list_id: 'list-1',
+        remote_item_id: null,
+        name: 'Tomate',
+        quantity: null,
+        unit: null,
+        category: 'frutas-verduras',
+        is_checked: false,
+        sort_order: 1,
+        updated_at: new Date().toISOString(),
+      },
+    ])
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: {
+          id: 'remote-list-1',
+          shopping_list_items: [
+            {
+              id: 'rem-tomates',
+              name: 'Tomates',
+              quantity: null,
+              unit: null,
+              category: 'frutas-verduras',
+              is_checked: false,
+            },
+          ],
+        },
+      }),
+    })
+
+    const result = await syncActiveListWithRemote()
+    expect(result).toEqual({ ok: true, synced: true })
+    expect(marketDb.saveLocalItem).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'local-tomate',
+        remote_item_id: 'rem-tomates',
+      })
+    )
+  })
 })

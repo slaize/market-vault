@@ -14,6 +14,7 @@ import {
 } from '@/lib/market-db'
 import { UiIcon } from '@/components/icons'
 import { formatShareListText } from '@/lib/shopping'
+import { syncActiveListWithRemote } from '@/lib/market-sync'
 import EditListNameModal from '@/components/EditListNameModal'
 import ConfirmModal from '@/components/ConfirmModal'
 import ShareListModal from '@/components/ShareListModal'
@@ -58,6 +59,25 @@ export default function MarketListsManager() {
         }
       }
       setItemCounts(counts)
+
+      // Background refresh for paired active list so counters stay fresh across devices
+      if (settings.sync_mode === 'paired_household' && settings.paired_token && settings.active_list_id) {
+        const activeId = settings.active_list_id
+        syncActiveListWithRemote().then(async (res) => {
+          if (res.synced) {
+            try {
+              const its = await getLocalItems(activeId)
+              const pending = its.filter((i) => !i.is_checked).length
+              setItemCounts((prev) => ({
+                ...prev,
+                [activeId]: { pending, total: its.length },
+              }))
+            } catch {
+              // ignore transient read error
+            }
+          }
+        })
+      }
     } finally {
       setLoading(false)
     }
@@ -65,6 +85,16 @@ export default function MarketListsManager() {
 
   useEffect(() => {
     loadLists()
+  }, [loadLists])
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadLists()
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => document.removeEventListener('visibilitychange', handleVisibility)
   }, [loadLists])
 
   useEffect(() => {

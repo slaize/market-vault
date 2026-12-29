@@ -896,16 +896,19 @@ export function parseItemInput(raw: string): {
   }
 
   // Pattern 2: Trailing quantity (e.g., "Platanos 1kg", "Leche 2 l", "Tomates 500g", "Huevos 12")
-  const trailingMatch = clean.match(new RegExp(`^(.*?)(?:\\s+|-|:)\\s*${qtyPattern}\\s*(${unitWords})?$`, 'i'))
-  if (trailingMatch && trailingMatch[1]?.trim()) {
-    const name = trailingMatch[1].trim()
-    const qty = parseQtyNumber(trailingMatch[2])
-    const rawUnit = normalizeUnit(trailingMatch[3] || null)
-    return {
-      name: formatItemName(name),
-      quantity: qty,
-      unit: rawUnit,
-      category: categorize(name),
+  // Ignore trailing percentages (e.g., "Leche 0%") or zero-dot-zero ratings (e.g., "Cerveza 0,0")
+  if (!/(?:\d+\s*%|\b0[.,]0)$/.test(clean)) {
+    const trailingMatch = clean.match(new RegExp(`^(.*?)(?:\\s+|-|:)\\s*${qtyPattern}\\s*(${unitWords})?$`, 'i'))
+    if (trailingMatch && trailingMatch[1]?.trim()) {
+      const name = trailingMatch[1].trim()
+      const qty = parseQtyNumber(trailingMatch[2])
+      const rawUnit = normalizeUnit(trailingMatch[3] || null)
+      return {
+        name: formatItemName(name),
+        quantity: qty,
+        unit: rawUnit,
+        category: categorize(name),
+      }
     }
   }
 

@@ -85,8 +85,8 @@ export default function EditListNameModal({
           color: 'var(--text-primary)',
         }}
       >
-        <h2 id="edit-name-title" style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '0.35rem' }}>
-          ✏️ Renombrar lista
+        <h2 id="edit-name-title" style={{ fontSize: '18px', lineHeight: '24px', fontWeight: 500, marginBottom: '4px' }}>
+          Renombrar lista
         </h2>
         <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
           Introduce el nuevo nombre para esta lista de la compra.

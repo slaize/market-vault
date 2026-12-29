@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import React from 'react'
 import EditItemModal from './EditItemModal'
 import type { MarketItem } from '@/lib/market-db'
@@ -54,15 +54,16 @@ describe('EditItemModal', () => {
 
     const form = screen.getByRole('dialog').querySelector('form')!
     fireEvent.submit(form)
-    await Promise.resolve()
 
-    expect(handleSave).toHaveBeenCalledWith('item-123', {
-      name: 'Creme Fraiche',
-      category: 'lacteos',
-      quantity: 1,
-      unit: 'bote',
+    await waitFor(() => {
+      expect(handleSave).toHaveBeenCalledWith('item-123', {
+        name: 'Creme Fraiche',
+        category: 'lacteos',
+        quantity: 1,
+        unit: 'bote',
+      })
+      expect(handleClose).toHaveBeenCalled()
     })
-    expect(handleClose).toHaveBeenCalled()
   })
 
   it('does not render when isOpen is false', () => {
@@ -101,8 +102,9 @@ describe('EditItemModal', () => {
 
     const form = screen.getByRole('dialog').querySelector('form')!
     fireEvent.submit(form)
-    await Promise.resolve()
 
-    expect(handleSaveIcon).toHaveBeenCalledWith('Creme Fraiche', '🌱')
+    await waitFor(() => {
+      expect(handleSaveIcon).toHaveBeenCalledWith('Creme Fraiche', '🌱')
+    })
   })
 })

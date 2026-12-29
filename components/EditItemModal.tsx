@@ -473,8 +473,8 @@ export default function EditItemModal({
                 fontWeight: 700,
                 borderRadius: 'var(--radius-md)',
                 border: 'none',
-                background: 'var(--accent-primary)',
-                color: '#fff',
+                background: 'var(--btn-primary-bg)',
+                color: 'var(--btn-primary-text)',
                 cursor: saving || !name.trim() ? 'not-allowed' : 'pointer',
                 opacity: saving || !name.trim() ? 0.6 : 1,
               }}

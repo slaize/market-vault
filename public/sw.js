@@ -1,4 +1,4 @@
-const CACHE_NAME = 'marketvault-v3'
+const CACHE_NAME = 'marketvault-v4'
 const STATIC_ASSETS = [
   '/',
   '/compra',

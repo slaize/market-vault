@@ -8,8 +8,9 @@ import {
   saveMarketSettings,
   findLocalListByRemoteId,
   updateLocalItemRemoteId,
-  normalizeProductText,
+  type PendingRemotePatch,
 } from './market-db'
+import { normalizeAndSingularize } from './pantry-match'
 
 export const RECIPE_VAULT_URL = (
   process.env.NEXT_PUBLIC_RECIPE_VAULT_URL || 'https://recipe-vault-pro.vercel.app'
@@ -42,13 +43,13 @@ export async function pairHouseholdWithCode(code: string): Promise<{ ok: boolean
               remote_list_id: remote.id,
             })
 
-            // Existing local items mapped by remote_item_id or normalized name
+            // Existing local items mapped by remote_item_id or normalized/singularized name
             const currentLocalItems = (await getLocalItems(localList.id)) || []
             const localByRemoteId = new Map(currentLocalItems.map((i) => [i.remote_item_id, i]))
-            const localByName = new Map(currentLocalItems.map((i) => [normalizeProductText(i.name), i]))
+            const localByName = new Map(currentLocalItems.map((i) => [normalizeAndSingularize(i.name), i]))
 
             for (const item of remote.shopping_list_items || []) {
-              const match = localByRemoteId.get(item.id) || localByName.get(normalizeProductText(item.name))
+              const match = localByRemoteId.get(item.id) || localByName.get(normalizeAndSingularize(item.name))
               await saveLocalItem({
                 id: match?.id,
                 list_id: localList.id,
@@ -137,6 +138,38 @@ async function removePendingRemoteDelete(remoteItemId: string): Promise<void> {
   }
 }
 
+async function addPendingRemotePatch(remoteItemId: string, patch: PendingRemotePatch): Promise<void> {
+  try {
+    const settings = await getMarketSettings()
+    const current = { ...(settings.pending_remote_patches || {}) }
+    current[remoteItemId] = { ...(current[remoteItemId] || {}), ...patch }
+    await saveMarketSettings({ pending_remote_patches: current })
+  } catch {
+    // Ignore storage error
+  }
+}
+
+async function removePendingRemotePatch(remoteItemId: string): Promise<void> {
+  try {
+    const settings = await getMarketSettings()
+    const current = { ...(settings.pending_remote_patches || {}) }
+    if (remoteItemId in current) {
+      delete current[remoteItemId]
+      await saveMarketSettings({ pending_remote_patches: current })
+    }
+  } catch {
+    // Ignore storage error
+  }
+}
+
+async function setPendingClearChecked(val: boolean): Promise<void> {
+  try {
+    await saveMarketSettings({ pending_clear_checked: val })
+  } catch {
+    // Ignore storage error
+  }
+}
+
 export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced: boolean; error?: string }> {
   try {
     // Wait for any in-flight local remote mutations (deletes, toggles, adds) before fetching
@@ -155,7 +188,7 @@ export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced:
       return { ok: true, synced: false }
     }
 
-    // 1. Flush any persisted remote deletes that failed/aborted when the PWA closed
+    // 1. Flush any persisted remote deletes, clear_checked, and patches that failed/aborted offline
     const pendingDeletes = new Set([
       ...recentlyDeletedRemoteIds,
       ...(settings.pending_remote_deletes || []),
@@ -173,6 +206,45 @@ export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced:
         }
       } catch {
         // Keep in pendingDeletes to retry next sync
+      }
+    }
+
+    if (settings.pending_clear_checked) {
+      try {
+        const clearRes = await fetch(`${RECIPE_VAULT_URL}/api/s/${settings.paired_token}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'clear_checked' }),
+        })
+        if (clearRes.ok) {
+          await setPendingClearChecked(false)
+        }
+      } catch {
+        // Keep pending_clear_checked to retry next sync
+      }
+    }
+
+    const pendingPatches: Record<string, PendingRemotePatch> = {
+      ...(settings.pending_remote_patches || {}),
+    }
+    for (const [remoteId, patch] of Object.entries(pendingPatches)) {
+      if (pendingDeletes.has(remoteId)) {
+        delete pendingPatches[remoteId]
+        await removePendingRemotePatch(remoteId)
+        continue
+      }
+      try {
+        const patchRes = await fetch(`${RECIPE_VAULT_URL}/api/s/${settings.paired_token}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item_id: remoteId, ...patch }),
+        })
+        if (patchRes.ok || patchRes.status === 404) {
+          delete pendingPatches[remoteId]
+          await removePendingRemotePatch(remoteId)
+        }
+      } catch {
+        // Keep in pendingPatches to preserve local offline edits/toggles on merge
       }
     }
 
@@ -205,7 +277,7 @@ export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced:
     const localByRemoteId = new Map(
       localItems.filter((i) => i.remote_item_id).map((i) => [i.remote_item_id!, i])
     )
-    const localByName = new Map(localItems.map((i) => [normalizeProductText(i.name), i]))
+    const localByName = new Map(localItems.map((i) => [normalizeAndSingularize(i.name), i]))
     const matchedLocalIds = new Set<string>()
     const remoteIds = new Set<string>()
 
@@ -213,7 +285,7 @@ export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced:
       remoteIds.add(remoteItem.id)
       if (pendingDeletes.has(remoteItem.id) || recentlyDeletedRemoteIds.has(remoteItem.id)) continue
       const match =
-        localByRemoteId.get(remoteItem.id) || localByName.get(normalizeProductText(remoteItem.name))
+        localByRemoteId.get(remoteItem.id) || localByName.get(normalizeAndSingularize(remoteItem.name))
 
       if (match) {
         matchedLocalIds.add(match.id)
@@ -258,15 +330,25 @@ export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced:
         continue
       }
 
+      const unflushedPatch = pendingPatches[remoteItem.id]
       await saveLocalItem({
         id: match?.id,
         list_id: settings.active_list_id,
         remote_item_id: remoteItem.id,
-        name: remoteItem.name,
-        quantity: remoteItem.quantity,
-        unit: remoteItem.unit,
-        category: remoteItem.category,
-        is_checked: remoteItem.is_checked,
+        name: unflushedPatch?.name ?? remoteItem.name,
+        quantity:
+          unflushedPatch && 'quantity' in unflushedPatch
+            ? unflushedPatch.quantity
+            : remoteItem.quantity,
+        unit:
+          unflushedPatch && 'unit' in unflushedPatch
+            ? unflushedPatch.unit
+            : remoteItem.unit,
+        category: (unflushedPatch?.category as typeof remoteItem.category) ?? remoteItem.category,
+        is_checked:
+          unflushedPatch && typeof unflushedPatch.is_checked === 'boolean'
+            ? unflushedPatch.is_checked
+            : remoteItem.is_checked,
         sort_order: match?.sort_order,
       })
     }
@@ -329,17 +411,21 @@ export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced:
 export function remoteToggleItem(remoteItemId: string | undefined | null, isChecked: boolean): Promise<void> {
   if (!remoteItemId) return Promise.resolve()
   return enqueueRemoteTask(async () => {
+    await addPendingRemotePatch(remoteItemId, { is_checked: isChecked })
     const settings = await getMarketSettings()
     if (settings.sync_mode !== 'paired_household' || !settings.paired_token) return
 
     try {
-      await fetch(`${RECIPE_VAULT_URL}/api/s/${settings.paired_token}`, {
+      const res = await fetch(`${RECIPE_VAULT_URL}/api/s/${settings.paired_token}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ item_id: remoteItemId, is_checked: isChecked }),
       })
+      if (res.ok || res.status === 404) {
+        await removePendingRemotePatch(remoteItemId)
+      }
     } catch {
-      // Graceful offline tolerance
+      // Graceful offline tolerance; persisted in pending_remote_patches for next sync
     }
   })
 }
@@ -379,11 +465,12 @@ export function remoteUpdateItem(
 ): Promise<void> {
   if (!remoteItemId) return Promise.resolve()
   return enqueueRemoteTask(async () => {
+    await addPendingRemotePatch(remoteItemId, updates)
     const settings = await getMarketSettings()
     if (settings.sync_mode !== 'paired_household' || !settings.paired_token) return
 
     try {
-      await fetch(`${RECIPE_VAULT_URL}/api/s/${settings.paired_token}`, {
+      const res = await fetch(`${RECIPE_VAULT_URL}/api/s/${settings.paired_token}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -391,8 +478,11 @@ export function remoteUpdateItem(
           ...updates,
         }),
       })
+      if (res.ok || res.status === 404) {
+        await removePendingRemotePatch(remoteItemId)
+      }
     } catch {
-      // Graceful offline tolerance
+      // Graceful offline tolerance; persisted in pending_remote_patches for next sync
     }
   })
 }
@@ -421,17 +511,21 @@ export function remoteDeleteItem(remoteItemId: string | undefined | null): Promi
 
 export function remoteClearChecked(): Promise<void> {
   return enqueueRemoteTask(async () => {
+    await setPendingClearChecked(true)
     const settings = await getMarketSettings()
     if (settings.sync_mode !== 'paired_household' || !settings.paired_token) return
 
     try {
-      await fetch(`${RECIPE_VAULT_URL}/api/s/${settings.paired_token}`, {
+      const res = await fetch(`${RECIPE_VAULT_URL}/api/s/${settings.paired_token}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'clear_checked' }),
       })
+      if (res.ok) {
+        await setPendingClearChecked(false)
+      }
     } catch {
-      // Graceful offline tolerance
+      // Graceful offline tolerance; persisted in pending_clear_checked for next sync
     }
   })
 }
@@ -442,6 +536,9 @@ export async function unpairHousehold(): Promise<void> {
     paired_code: null,
     paired_token: null,
     pantry_items: [],
+    pending_remote_deletes: [],
+    pending_remote_patches: {},
+    pending_clear_checked: false,
   })
   try {
     const lists = await getLocalLists()
