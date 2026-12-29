@@ -98,7 +98,9 @@ export default function MarketActiveList() {
   const [editingItem, setEditingItem] = useState<MarketItem | null>(null)
   const [customIcons, setCustomIcons] = useState<Record<string, string>>({})
   const [pantryItems, setPantryItems] = useState<PantryItem[]>([])
+  const [isOnline, setIsOnline] = useState(true)
   const deletedLocalIdsRef = useRef<Set<string>>(new Set())
+  const formRef = useRef<HTMLFormElement>(null)
 
   const showToast = (msg: string) => {
     setToastMessage(msg)
@@ -178,14 +180,23 @@ export default function MarketActiveList() {
       }
     }
     const handleOnline = () => {
+      setIsOnline(true)
       loadData()
+    }
+    const handleOffline = () => {
+      setIsOnline(false)
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+      setIsOnline(navigator.onLine)
     }
     document.addEventListener('visibilitychange', handleVisibility)
     window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibility)
       window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
       if (sentinel && typeof sentinel.release === 'function') {
         sentinel.release().catch(() => {})
       }
@@ -242,6 +253,18 @@ export default function MarketActiveList() {
       setShowSuggestions(false)
     }
   }, [newItemName])
+
+  // Close suggestions dropdown on outside click
+  useEffect(() => {
+    if (!showSuggestions) return
+    const handleOutside = (e: MouseEvent) => {
+      if (formRef.current && !formRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [showSuggestions])
 
   const handleManualSync = async () => {
     if (isSyncing || !activeList) return
@@ -719,6 +742,26 @@ export default function MarketActiveList() {
                   {completed}/{total}
                 </span>
               )}
+              {!isOnline && (
+                <span
+                  role="status"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    fontSize: '11px',
+                    lineHeight: '16px',
+                    color: 'var(--pantry-badge-text)',
+                    background: 'var(--pantry-badge-bg)',
+                    padding: '1px 6px',
+                    borderRadius: '999px',
+                    fontWeight: 500,
+                  }}
+                >
+                  <UiIcon name="wifiOff" size={11} />
+                  <span>Sin conexión</span>
+                </span>
+              )}
             </div>
           </div>
 
@@ -802,6 +845,7 @@ export default function MarketActiveList() {
 
       {/* Quick Add Form */}
       <form
+        ref={formRef}
         onSubmit={handleAddItem}
         style={{
           position: 'relative',
@@ -818,12 +862,17 @@ export default function MarketActiveList() {
             onFocus={() => {
               if (suggestions.length > 0) setShowSuggestions(true)
             }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setShowSuggestions(false)
+              }
+            }}
             placeholder="Añadir producto"
             aria-label="Añadir producto"
             style={{
               width: '100%',
               height: '44px',
-              padding: '0 12px',
+              padding: newItemName ? '0 36px 0 12px' : '0 12px',
               borderRadius: 'var(--radius-sm)',
               background: 'var(--input-bg)',
               border: '1px solid var(--border-default)',
@@ -832,6 +881,36 @@ export default function MarketActiveList() {
               outline: 'none',
             }}
           />
+
+          {newItemName && (
+            <button
+              type="button"
+              onClick={() => {
+                setNewItemName('')
+                setShowSuggestions(false)
+              }}
+              aria-label="Limpiar búsqueda"
+              title="Limpiar"
+              style={{
+                position: 'absolute',
+                right: '6px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                width: '28px',
+                height: '28px',
+                borderRadius: 'var(--radius-xs)',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-muted)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <UiIcon name="x" size={16} />
+            </button>
+          )}
 
           {/* Autocomplete Suggestions Dropdown */}
           {showSuggestions && suggestions.length > 0 && (
@@ -854,6 +933,9 @@ export default function MarketActiveList() {
             >
               {suggestions.map((sug) => {
                 const emoji = getIngredientEmoji(sug.name, sug.category, customIcons)
+                const isAlreadyPending = pendingItems.some(
+                  (item) => normalizeItemName(item.name) === normalizeItemName(sug.name)
+                )
                 return (
                   <div
                     key={sug.name_normalized}
@@ -904,7 +986,7 @@ export default function MarketActiveList() {
                         setNewItemName('')
                         setShowSuggestions(false)
                       }}
-                      className="btn btn-secondary"
+                      className={isAlreadyPending ? 'btn btn-ghost' : 'btn btn-secondary'}
                       style={{
                         fontSize: '12px',
                         padding: '0 10px',
@@ -913,10 +995,11 @@ export default function MarketActiveList() {
                         minHeight: '28px',
                         height: '28px',
                         marginLeft: '8px',
+                        color: isAlreadyPending ? 'var(--accent-primary)' : undefined,
                       }}
-                      title={`Añadir ${sug.name}`}
+                      title={isAlreadyPending ? `${sug.name} ya está en tu lista` : `Añadir ${sug.name}`}
                     >
-                      Añadir
+                      {isAlreadyPending ? 'En lista' : 'Añadir'}
                     </button>
                   </div>
                 )
@@ -958,13 +1041,13 @@ export default function MarketActiveList() {
             </span>
           </div>
           <div
+            className="chips-scroll"
             style={{
               display: 'flex',
               gap: '8px',
               overflowX: 'auto',
               paddingBottom: '4px',
               WebkitOverflowScrolling: 'touch',
-              scrollbarWidth: 'none',
             }}
           >
             {frequentProducts.map((p) => {
@@ -1024,7 +1107,7 @@ export default function MarketActiveList() {
             Tu lista está vacía
           </p>
           <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>
-            Añade productos arriba para empezar
+            Añade productos arriba (ej. &quot;2 kg tomates&quot;) o toca un habitual
           </p>
         </div>
       )}
@@ -1107,6 +1190,7 @@ export default function MarketActiveList() {
                 return (
                   <div
                     key={item.id}
+                    className="market-item-row"
                     role="button"
                     tabIndex={0}
                     data-testid="market-item-row"
@@ -1131,7 +1215,6 @@ export default function MarketActiveList() {
                         : '1px solid var(--border-subtle)',
                       cursor: 'pointer',
                       userSelect: 'none',
-                      transition: 'background-color 150ms var(--ease-out), border-color 150ms var(--ease-out)',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
@@ -1316,6 +1399,7 @@ export default function MarketActiveList() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               {checkedItems.map((item) => {
                 const itemEmoji = getIngredientEmoji(item.name, item.category, customIcons)
+                const qtyText = [item.quantity ?? '', item.unit ?? ''].filter(Boolean).join(' ')
                 return (
                   <div
                     key={item.id}
@@ -1353,9 +1437,23 @@ export default function MarketActiveList() {
                       <span style={{ width: '24px', fontSize: '16px', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                         {renderIngredientIcon(itemEmoji, '18px')}
                       </span>
-                      <span style={{ fontSize: '14px', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize: '14px', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0 }}>
                         {item.name}
                       </span>
+                      {qtyText && (
+                        <span
+                          className="mono-num"
+                          style={{
+                            fontSize: '12px',
+                            lineHeight: '16px',
+                            color: 'var(--text-muted)',
+                            flexShrink: 0,
+                            paddingLeft: '8px',
+                          }}
+                        >
+                          {qtyText}
+                        </span>
+                      )}
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>

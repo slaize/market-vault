@@ -538,4 +538,34 @@ describe('MarketActiveList Component', () => {
       expect(marketDb.toggleLocalItem).toHaveBeenCalledWith('item-1', false)
     })
   })
+
+  it('dismisses suggestions dropdown on Escape and clears input via inline clear button', async () => {
+    vi.mocked(marketDb.getProductSuggestions).mockResolvedValue([
+      {
+        name: 'Leche entera',
+        name_normalized: 'leche entera',
+        category: 'lacteos',
+        default_unit: 'l',
+        count: 4,
+        last_used: new Date().toISOString(),
+      },
+    ])
+
+    render(<MarketActiveList />)
+    await waitFor(() => screen.getByPlaceholderText(/Añadir producto/i))
+
+    const input = screen.getByPlaceholderText(/Añadir producto/i)
+    fireEvent.change(input, { target: { value: 'Lec' } })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('product-suggestions-dropdown')).toBeInTheDocument()
+    })
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(screen.queryByTestId('product-suggestions-dropdown')).not.toBeInTheDocument()
+
+    const clearBtn = screen.getByRole('button', { name: /Limpiar búsqueda/i })
+    fireEvent.click(clearBtn)
+    expect(input).toHaveValue('')
+  })
 })

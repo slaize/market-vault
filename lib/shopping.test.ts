@@ -164,6 +164,22 @@ describe('Shopping Utilities in MarketVault', () => {
       expect(getIngredientEmoji('pizza', 'panaderia')).toBe('🍕')
       expect(getIngredientEmoji('desconocido x', 'otros')).toBe('🛒')
       expect(getIngredientEmoji('Leche de Soja', 'lacteos', { 'leche de soja': '🌱' })).toBe('🌱')
+      // Newly added individual product icons
+      expect(getIngredientEmoji('guacamole', 'frutas-verduras')).toBe('🥑')
+      expect(getIngredientEmoji('hummus', 'despensa')).toBe('🥣')
+      expect(getIngredientEmoji('croquetas', 'congelados')).toBe('🧆')
+      expect(getIngredientEmoji('ramen', 'cereales-pan')).toBe('🍜')
+      expect(getIngredientEmoji('sushi', 'pescaderia')).toBe('🍣')
+      expect(getIngredientEmoji('gofres', 'panaderia')).toBe('🧇')
+      expect(getIngredientEmoji('flan', 'lacteos')).toBe('🍮')
+      expect(getIngredientEmoji('tiritas', 'higiene-cuidado')).toBe('🩹')
+      expect(getIngredientEmoji('crema de cacahuete', 'despensa')).toBe('🥜')
+      expect(getIngredientEmoji('ambientador', 'limpieza-hogar')).toBe('🌸')
+      expect(getIngredientEmoji('gyozas', 'congelados')).toBe('🥟')
+      expect(getIngredientEmoji('bagel', 'panaderia')).toBe('🥯')
+      expect(getIngredientEmoji('muesli', 'cereales-pan')).toBe('🥣')
+      expect(getIngredientEmoji('kefir', 'lacteos')).toBe('🥛')
+      expect(getIngredientEmoji('pesto', 'despensa')).toBe('🌿')
     })
 
     it('categorizes Creme Fraiche and cheeses into lacteos', () => {

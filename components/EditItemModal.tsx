@@ -28,10 +28,21 @@ interface EditItemModalProps {
 }
 
 const QUICK_ICONS = [
-  '🥛', '🌱', '🥚', '🧀', '🧈', '🍞', '🥐', '🍎',
-  '🍌', '🥑', '🍅', '🥔', '🍗', '🥩', '🐟', '🍝',
-  '🍚', '🍕', '🍫', '🍪', '☕', '🧃', '🍺', '🍷',
-  '🧴', '🧻', '🧼', '🧽', '🐶', '🐱', '👶', '🛒',
+  // Frutas y verduras
+  '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐', '🍑', '🥭', '🍍',
+  '🥝', '🥑', '🍅', '🥒', '🥕', '🌽', '🫑', '🥦', '🥬', '🧅', '🧄', '🥔',
+  '🍆', '🍄', '🫛',
+  // Lácteos, panadería y huevos
+  '🥛', '🧀', '🧈', '🥚', '🍞', '🥖', '🥐', '🥯', '🧁', '🥞', '🧇', '🍮',
+  // Carnes, pescados y preparados
+  '🍗', '🥩', '🥓', '🌭', '🍔', '🐟', '🍤', '🐙', '🦑', '🦪', '🍣', '🥟',
+  '🧆', '🍕', '🌮', '🥪', '🍜', '🍝', '🍚', '🫘', '🥣', '🍲',
+  // Snacks, dulces y bebidas
+  '🍫', '🍪', '🍩', '🍰', '🍨', '🧊', '🍿', '🍟', '🥜', '🍯', '🧂', '🥫',
+  '☕', '🍵', '🧃', '🥤', '🍺', '🍷', '💧',
+  // Hogar, higiene, mascotas y bebé
+  '🧴', '🧻', '🧼', '🧽', '🧹', '🫧', '🌸', '🩹', '💊', '🔋', '🕯️', '🐶',
+  '🐱', '🐾', '👶', '🍼', '🌱', '🛒',
 ]
 
 export default function EditItemModal({
@@ -131,6 +142,8 @@ export default function EditItemModal({
         style={{
           width: '100%',
           maxWidth: '440px',
+          maxHeight: '90dvh',
+          overflowY: 'auto',
           background: 'var(--bg-surface)',
           border: '1px solid var(--border-default)',
           borderRadius: 'var(--radius-lg)',
@@ -252,7 +265,7 @@ export default function EditItemModal({
                     </button>
                   )}
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', maxHeight: '156px', overflowY: 'auto' }}>
                   {QUICK_ICONS.map((em) => (
                     <button
                       key={em}

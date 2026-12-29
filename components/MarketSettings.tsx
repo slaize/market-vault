@@ -20,10 +20,10 @@ const THEME_NAMES: Record<Theme, string> = {
 }
 
 const THEME_ACCENTS: Record<Theme, string> = {
-  light: '#059669',
-  dark: '#10B981',
-  halloween: '#F97316',
-  navidad: '#F43F5E',
+  light: '#2E7D5B',
+  dark: '#4CC38A',
+  halloween: '#E87D35',
+  navidad: '#D94E5A',
 }
 
 export default function MarketSettingsComponent() {
@@ -188,6 +188,17 @@ export default function MarketSettingsComponent() {
                   ? `Vinculado con código ${settings.paired_code}`
                   : 'Almacenamiento local · 100% offline'}
               </p>
+              {isPaired && settings.last_synced_at && (
+                <p className="mono-num" style={{ fontSize: '11px', lineHeight: '16px', color: 'var(--text-muted)', margin: '2px 0 0', opacity: 0.85 }}>
+                  Última sincronización:{' '}
+                  {new Date(settings.last_synced_at).toLocaleString('es-ES', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </p>
+              )}
             </div>
           </div>
 

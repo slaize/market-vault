@@ -347,3 +347,29 @@ input[type="text"], select, textarea {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+/* Tactile list rows */
+.market-item-row {
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform 120ms var(--ease-out);
+}
+
+.market-item-row:hover {
+  border-color: var(--border-default);
+}
+
+.market-item-row:active {
+  transform: scale(0.992);
+}
+
+/* Hide scrollbar on horizontal quick-add chip rail */
+.chips-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.chips-scroll::-webkit-scrollbar {
+  display: none;
+}
