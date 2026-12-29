@@ -190,6 +190,27 @@ export default function MarketActiveList() {
     }
   }, [loadData])
 
+  // Periodic background polling while visible so multiple devices stay in sync
+  useEffect(() => {
+    if (!isPaired || !pairedToken || !activeList?.remote_list_id) return
+    const listId = activeList.id
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      syncActiveListWithRemote().then((res) => {
+        getMarketSettings().then((freshSettings) => {
+          setPantryItems(freshSettings.pantry_items ?? [])
+        })
+        if (res.synced) {
+          getLocalItems(listId).then((fresh) => {
+            setItems(fresh.filter((i) => !deletedLocalIdsRef.current.has(i.id)))
+          })
+        }
+      })
+    }, 15000)
+
+    return () => clearInterval(interval)
+  }, [isPaired, pairedToken, activeList?.id, activeList?.remote_list_id])
+
   const triggerHaptic = (pattern: number | number[] = 15) => {
     try {
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator && typeof navigator.vibrate === 'function') {
@@ -222,6 +243,10 @@ export default function MarketActiveList() {
 
   const handleManualSync = async () => {
     if (isSyncing || !activeList) return
+    if (!activeList.remote_list_id) {
+      showToast('Esta lista es solo local (no vinculada)')
+      return
+    }
     setIsSyncing(true)
     try {
       const res = await syncActiveListWithRemote()
@@ -641,7 +666,7 @@ export default function MarketActiveList() {
               >
                 {activeList?.name || 'Mi Compra'}
               </h1>
-              {isPaired && (
+              {isPaired && activeList?.remote_list_id && (
                 <span
                   title="Sincronizada con RecipeVault"
                   aria-label="Sincronizada con RecipeVault"
@@ -704,7 +729,7 @@ export default function MarketActiveList() {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
             {/* Sync Button */}
-            {isPaired && (
+            {isPaired && activeList?.remote_list_id && (
               <button
                 type="button"
                 onClick={handleManualSync}

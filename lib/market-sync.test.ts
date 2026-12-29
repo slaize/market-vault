@@ -11,6 +11,7 @@ vi.mock('./market-db', async (importOriginal) => {
     getLocalLists: vi.fn(),
     getLocalItems: vi.fn(),
     saveLocalItem: vi.fn(),
+    deleteLocalItem: vi.fn(),
     updateLocalItemRemoteId: vi.fn(),
   }
 })
@@ -183,5 +184,59 @@ describe('syncActiveListWithRemote', () => {
         ],
       })
     )
+  })
+
+  it('deletes local synced items that were removed on another device', async () => {
+    vi.mocked(marketDb.getLocalItems).mockResolvedValue([
+      {
+        id: 'local-1',
+        list_id: 'list-1',
+        remote_item_id: 'rem-kept',
+        name: 'Pan',
+        quantity: null,
+        unit: null,
+        category: 'panaderia',
+        is_checked: false,
+        sort_order: 1,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        id: 'local-2',
+        list_id: 'list-1',
+        remote_item_id: 'rem-deleted-elsewhere',
+        name: 'Galletas',
+        quantity: null,
+        unit: null,
+        category: 'despensa',
+        is_checked: false,
+        sort_order: 2,
+        updated_at: new Date().toISOString(),
+      },
+    ])
+    vi.mocked(marketDb.deleteLocalItem).mockResolvedValue(undefined)
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: {
+          id: 'remote-list-1',
+          shopping_list_items: [
+            {
+              id: 'rem-kept',
+              name: 'Pan',
+              quantity: null,
+              unit: null,
+              category: 'panaderia',
+              is_checked: false,
+            },
+          ],
+        },
+      }),
+    })
+
+    const result = await syncActiveListWithRemote()
+    expect(result).toEqual({ ok: true, synced: true })
+    expect(marketDb.deleteLocalItem).toHaveBeenCalledWith('local-2')
+    expect(marketDb.deleteLocalItem).not.toHaveBeenCalledWith('local-1')
   })
 })

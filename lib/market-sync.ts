@@ -1,6 +1,7 @@
 import {
   saveLocalList,
   saveLocalItem,
+  deleteLocalItem,
   getLocalLists,
   getLocalItems,
   getMarketSettings,
@@ -175,7 +176,9 @@ export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced:
       }
     }
 
-    const res = await fetch(`${RECIPE_VAULT_URL}/api/s/${settings.paired_token}`)
+    const res = await fetch(`${RECIPE_VAULT_URL}/api/s/${settings.paired_token}`, {
+      cache: 'no-store',
+    })
     if (!res.ok) {
       if (res.status === 404) {
         return { ok: false, synced: false, error: 'El enlace con RecipeVault ha expirado o no es válido' }
@@ -204,8 +207,10 @@ export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced:
     )
     const localByName = new Map(localItems.map((i) => [normalizeProductText(i.name), i]))
     const matchedLocalIds = new Set<string>()
+    const remoteIds = new Set<string>()
 
     for (const remoteItem of remote.shopping_list_items || []) {
+      remoteIds.add(remoteItem.id)
       if (pendingDeletes.has(remoteItem.id) || recentlyDeletedRemoteIds.has(remoteItem.id)) continue
       const match =
         localByRemoteId.get(remoteItem.id) || localByName.get(normalizeProductText(remoteItem.name))
@@ -266,7 +271,15 @@ export async function syncActiveListWithRemote(): Promise<{ ok: boolean; synced:
       })
     }
 
-    // 2. Push any unsynced local items (added offline or before Android PWA was suspended) up to RecipeVault
+    // 2. Remove local items that were previously synced but deleted/cleared on another device
+    for (const localItem of localItems) {
+      if (localItem.remote_item_id && !remoteIds.has(localItem.remote_item_id)) {
+        if (localMutationEpoch !== startEpoch) break
+        await deleteLocalItem(localItem.id)
+      }
+    }
+
+    // 3. Push any unsynced local items (added offline or before Android PWA was suspended) up to RecipeVault
     for (const localItem of localItems) {
       if (localItem.remote_item_id || matchedLocalIds.has(localItem.id)) continue
       if (localMutationEpoch !== startEpoch) break
